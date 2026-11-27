@@ -1,0 +1,20 @@
+{
+  "package_id": "com.glancetrade.g2",
+  "edition": "202601",
+  "name": "GlanceTrade G2",
+  "version": "0.1.0",
+  "min_sdk_version": "0.0.16",
+  "entrypoint": "index.html",
+  "permissions": [
+    {
+      "name": "g2-microphone",
+      "desc": "Hold to dictate trade orders hands-free."
+    },
+    {
+      "name": "network",
+      "desc": "Reach the GlanceTrade backend proxy for quotes, voice and Bankr execution.",
+      "whitelist": ["http://127.0.0.1:3001", "http://localhost:3001"]
+    }
+  ],
+  "supported_languages": ["en"]
+}

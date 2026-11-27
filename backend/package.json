@@ -1,0 +1,13 @@
+{
+  "name": "glancetrade-backend",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "GlanceTrade G2 backend proxy: STT + intent parse + quotes + Bankr execution. Zero dependencies.",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
