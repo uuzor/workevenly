@@ -18,13 +18,13 @@ Demo (simulator, 60 seconds): `WATCHLIST →(tap) DETAIL →(tap) TICKET →(tap
 ## Screens (9 + MAP + ERROR)
 | Screen | Shows | Tap does |
 |---|---|---|
-| WATCHLIST | Portfolio + BTC/ETH/HYPE + session sparkline + voice example | → BTC detail |
-| DETAIL | Live BTC + session Hi/Lo (tracked, not mocked) | → buy ticket |
+| WATCHLIST | Portfolio + BTC/ETH/HYPE + session sparkline, PAPER labeled | → BTC detail (swipe up: MAP) |
+| DETAIL | Demo BTC + session Hi/Lo (tracked live on-device) | → buy ticket |
 | ALERT | Breakout alert, one-tap paper trade | YES fills / NO dismisses |
-| TICKET | Margin → controls → size, fee + liq estimate, $25 stepper | → REVIEW (plans via backend) |
-| REVIEW | Transcript + parsed order + PAPER tag + 1-use proposal | YES executes / NO cancels |
+| TICKET | 5 margin presets ($25–$500), cursor + live summary box | plans via backend → REVIEW |
+| REVIEW | Transcript + parsed order + PAPER tag + 1-use proposal | YES executes / dbl backs out (cancels draft) |
 | QUOTE / MOVERS | Voice answers: single quote or top crypto + stocks | quote → buy draft |
-| MAP | Jump list (swipe-up from home) | tap jumps anywhere |
+| MAP | Jump list (swipe-up from home), empties hidden | tap jumps anywhere |
 | TELEGRAM | Fill pushes (appears once a bot token is set) | tap pushes last fill |
 | FILLED / ERROR | Receipt with price + fee / plain-word errors, never stack traces | — |
 
@@ -38,7 +38,7 @@ cd glancetrade-g2
 npm install
 
 # backend: copy env template, fill your own keys (never commit .env)
-cp backend/.env.example backend/.env   # create from the table below
+Copy-Item backend/.env.example backend/.env   # then edit with the table below
 node backend/server.js                 # :3001 — quotes, STT, parse, paper fills
 
 # glasses app (second terminal)
@@ -73,13 +73,14 @@ npm run build && npx evenhub pack app.json dist -o glancetrade-g2.ehpk
 ## How it works (60 seconds)
 - **Glasses** (`src/main.ts`, Vite+TS+SDK): 2-container green-line layout (left flow + right context box), one event-capture container. Ticks via `textContainerUpgrade` (no flicker), layout changes via `rebuildPageContainer`. Swipe walks screens (empties skipped), double-tap is a true back-stack, long-press streams 16kHz PCM.
 - **Backend** (`backend/server.js`, zero dependencies): `/api/voice` (WAV-wrap → Deepgram → NVIDIA parse → proposal/quote/movers in one round trip), `/api/plan`, `/api/execute` (single-use expiring proposals — double-tap can't double-order), `/api/quote` + `/api/movers` (cached), `/api/tg`. Backend margin cap $500 mirrors Bankr wallet limits; NVIDIA output is re-validated against an allowlist (never trusted raw).
+- **Orders are isolated-margin market orders** (Hyperliquid docs: cross is the venue default, the Bankr agent path opens isolated; market fills immediately or cancels). Displayed fee = venue taker 0.045% + Bankr builder 0.1% of notional.
 - **Execution**: paper fill by default. LIVE = `PAPER_MODE=false` + `BANKR_API_KEY` + Bankr Club (or Max Mode credits) — then tap-YES sends a validated natural-language prompt to the Bankr agent (Hyperliquid perps), polls the job, and reports the fill.
 
 ## Money safety (submission rules)
 - Paper mode default; simulated fills are labeled `PAPER` on every screen.
 - No keys in the app or repo (`backend/.env` is gitignored; pairing code is obscurity-only, documented as such).
 - Backend enforces margin ≤ $500 and leverage ≤ 10; proposals expire in 120s and are consumed on first use.
-- No custody, no advice (`ref only — not advice` on quotes). Perps open outside US/UK only (Hyperliquid region rule); read-only data where possible.
+- No custody, no advice (`ref only — not advice` on quotes). Hyperliquid blocks perps opens from the US/UK (venue rule, enforced venue-side); read-only data where possible.
 
 ## Built with (Even Hub skills)
 `quickstart` + `template:minimal` scaffold · `glasses-ui` (containers/lifecycle) · `handle-input` (routing, back-stack, long-press) · `device-features` (mic/localStorage; `background-state` API isn't in published SDK 0.0.16 — localStorage used instead, documented in code) · `design-guidelines` + `font-measurement` (green-line, LVGL-safe glyphs) · `test-with-simulator` + `simulator-automation` (every flow driven and screenshotted via `:9898`) · `build-and-deploy`/`cli-reference` (`.ehpk` packs clean).
@@ -99,9 +100,14 @@ glancetrade-g2/
   backend/server.js      # zero-dep proxy: STT/parse/quotes/execute/Telegram
   backend/.env           # YOUR keys (gitignored — never commit)
   backend/SECURITY.md    # threat model + safety notes
-  backend/*check*.mjs    # read-only service probes (no trades)
+  backend/.env.example     # template (copy to .env, never commit .env)
+  backend/*check*.mjs + probe-*.mjs
+                         # read-only service probes + flow tests
   docs/bankr/BANKR.md    # Bankr skill notes used in this build
   glancetrade-g2.ehpk    # packed build (after `npm run build` + pack)
 ```
 
 Built Nov 26–29, 2026 for the hackathon. Paper only. No user funds touched.
+
+## Demo video
+_record ≤3 min on simulator (and G2 hardware if available), following the 60-second script in "What it does" above; link the DoraHacks submission video here after upload._

@@ -49,7 +49,13 @@ let tgReady = false // from /api/health; TELEGRAM screen only exists when true
 let tgState: 'idle' | 'sent' | 'failed' = 'idle'
 let mapIdx = 0 // cursor on the MAP jump screen
 let spark = [2, 3, 4, 3, 5, 6, 7, 8]
-const MARGIN_STEP = 25, MARGIN_MIN = 25, MARGIN_MAX = 500
+const MARGIN_MIN = 25, MARGIN_MAX = 500
+const PRESETS = [25, 50, 100, 200, 500]
+function nearestPresetIdx(m: number): number {
+  let bi = 0;
+  PRESETS.forEach((p, i) => { if (Math.abs(p - m) < Math.abs(PRESETS[bi] - m)) bi = i; });
+  return bi;
+}
 
 const BLOCKS = ['▁', '▂', '▃', '▄', '▅', '▆', '▇', '█']
 const sparkStr = () => spark.map(v => BLOCKS[Math.max(0, Math.min(7, v - 1))]).join('')
@@ -185,28 +191,24 @@ function contentFor(s: Screen): Panes {
       return { left, right };
     }
     case 'TICKET': {
-      const notional = marginUsd * 5;
-      const approx = notional / Math.max(1, btc);
-      const liq = btc * 0.8;
-      const fee = notional * 0.00145; // venue taker 0.045% + Bankr builder 0.1%
+      const ti = nearestPresetIdx(marginUsd);
+      const cm = PRESETS[ti];
+      const cnot = cm * 5;
       const left = [
         'BUY BTC x5 ○',
-        `margin  $${fmt(marginUsd)}`,
-        `controls $${fmt(notional)}`,
-        `= ${approx.toFixed(4)} BTC`,
-        `fills now ~$${fmt(btc)}`,
-        '─'.repeat(17),
-        '> up/dn = size',
-        'tap=review dbl=back',
+        'pick margin:',
+        ...PRESETS.map((p, i) => `${i === ti ? '>' : ' '} $${p}`),
+        'tap=plan dbl=back',
       ].join('\n');
       const right = [
-        '■ CHECK',
-        `risk $${fmt(marginUsd)}`,
-        `controls $${fmt(notional)}`,
-        `fee ~$${fee.toFixed(2)}`,
-        `liq ~$${fmt(liq)}`,
-        `market fills now`,
-        'tap=review',
+        '■ SUMMARY',
+        `margin $${cm}`,
+        `controls $${fmt(cnot)}`,
+        `fee ~$${(cnot * 0.00145).toFixed(2)}`,
+        '',
+        'up/dn = move',
+        'tap = plan',
+        'dbl = back',
       ].join('\n');
       return { left, right };
     }
@@ -241,7 +243,7 @@ function contentFor(s: Screen): Panes {
           `> ${proposal.side.toUpperCase()} $${proposal.marginUsd} ${proposal.asset} x${proposal.leverage}`,
           `  ${proposal.venue}`,
           `  isolated mkt ${paperMode ? '● PAPER' : '● LIVE'}`,
-          '',
+          `  fee ~$${(proposal.marginUsd * proposal.leverage * 0.00145).toFixed(2)}`,
           'tap=YES dbl=back',
           '',
         ].join('\n'),
@@ -668,14 +670,15 @@ const unsubscribe = bridge.onEvenHubEvent(event => {
     return;
   }
 
-  // TICKET owns up/down as a margin stepper (Bankr is margin-native).
+  // TICKET owns up/down as a preset cursor (like MAP). Tap plans, dbl always exits.
   if (screen === 'TICKET' && (txt === OsEventTypeList.SCROLL_TOP_EVENT || txt === OsEventTypeList.SCROLL_BOTTOM_EVENT)) {
-    const d = txt === OsEventTypeList.SCROLL_TOP_EVENT ? MARGIN_STEP : -MARGIN_STEP;
-    marginUsd = Math.min(MARGIN_MAX, Math.max(MARGIN_MIN, marginUsd + d));
+    const d = txt === OsEventTypeList.SCROLL_TOP_EVENT ? -1 : 1;
+    const i = nearestPresetIdx(marginUsd);
+    marginUsd = PRESETS[Math.min(PRESETS.length - 1, Math.max(0, i + d))];
     render(false);
     return;
   }
-  // MAP owns up/down as a cursor (like TICKET owns it as a stepper).
+  // MAP owns up/down as a cursor (same pattern).
   if (screen === 'MAP' && (txt === OsEventTypeList.SCROLL_TOP_EVENT || txt === OsEventTypeList.SCROLL_BOTTOM_EVENT)) {
     const l = mapList();
     if (l.length) mapIdx = (mapIdx + (txt === OsEventTypeList.SCROLL_BOTTOM_EVENT ? 1 : -1) + l.length) % l.length;
@@ -692,6 +695,7 @@ const unsubscribe = bridge.onEvenHubEvent(event => {
     if (screen === 'WATCHLIST') go('DETAIL');
     else if (screen === 'DETAIL') go('TICKET');
     else if (screen === 'TICKET') {
+      marginUsd = PRESETS[nearestPresetIdx(marginUsd)]; // snap cursor value
       voiceText = null;
       proposal = null;
       orderStatus = 'IDLE';
